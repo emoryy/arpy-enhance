@@ -37,3 +37,6 @@ export const DEBUG = false;
 export const REVIEWED_MARKER = '✓';
 export const REVIEWED_MARKER_RE = /^(✓|✔|ok)$/i;
 export const DATE_LINE_RE = /^\s*(\d{4}-\d{2}-\d{2}|\d{2}-\d{2})(?:\s+(✓|✔|ok))?\s*$/i;
+
+// Arpy answers a longer time entry description with a bare HTTP 500 (measured: 255 ok, 256 fails)
+export const DESCRIPTION_MAX_LENGTH = 255;

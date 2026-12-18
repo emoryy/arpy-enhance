@@ -8,7 +8,7 @@ import { fetchRedmineIssue } from '../redmine/redmine-cache.js';
 import { settingsManager } from '../settings/settings-manager.js';
 import { getFullLabelPartsForFav } from '../favorites/favorites-manager.js';
 import { fetchAndCache } from '../cache/arpy-cache.js';
-import { REVIEWED_MARKER_RE } from '../constants.js';
+import { REVIEWED_MARKER_RE, DESCRIPTION_MAX_LENGTH } from '../constants.js';
 
 // Async progress tracking
 let asyncStatus = {
@@ -88,6 +88,16 @@ function getSelectedDropdownPath() {
   return ['project_id', 'todo_list_id', 'todo_item_id']
     .map((name) => document.querySelector(`form[action="/timelog"] select[name="${name}"]`)?.selectedOptions[0]?.textContent.trim())
     .filter(Boolean);
+}
+
+/**
+ * Compare Arpy names ignoring surrounding and repeated whitespace: some todo lists / items are
+ * stored with a trailing space (e.g. "Hammy refaktor 2026 "), which a Redmine "Arpy jelentés"
+ * field never has.
+ */
+function sameArpyName(a, b) {
+  const normalize = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+  return normalize(a) === normalize(b);
 }
 
 /**
@@ -293,13 +303,12 @@ export async function parseBatchData(textareaValue, favorites, options = {}) {
                 // aztán a lenyílók értékei között
                 const arpyParts = arpyFieldValue.trim().split(" / ");
                 console.log("arpyParts", arpyParts);
-                let projectOption = Array.from(document.querySelectorAll(`#project_id optgroup[label="${arpyParts[0]}"] option`)).find(
-                  (option) => option.innerText === arpyParts[1]
+                const projectOptions = Array.from(document.querySelectorAll(`#project_id optgroup option`));
+                let projectOption = projectOptions.find(
+                  (option) => sameArpyName(option.parentElement.label, arpyParts[0]) && sameArpyName(option.innerText, arpyParts[1])
                 );
                 if (!projectOption) {
-                  projectOption = Array.from(document.querySelectorAll(`#project_id optgroup option`)).find(
-                    (option) => option.innerText === arpyParts[0]
-                  );
+                  projectOption = projectOptions.find((option) => sameArpyName(option.innerText, arpyParts[0]));
                 }
                 if (projectOption) {
                   const projectId = projectOption.value;
@@ -310,7 +319,7 @@ export async function parseBatchData(textareaValue, favorites, options = {}) {
                   );
                   updateAsyncProgress("todoList", "end", parseGeneration, silent);
 
-                  const todoList = todoListResponse.find(({ name }) => name === arpyParts[2]);
+                  const todoList = todoListResponse.find(({ name }) => sameArpyName(name, arpyParts[2]));
                   console.log("todoList", projectId, todoList);
                   if (todoList) {
                     updateAsyncProgress("todoItems", "start", parseGeneration, silent);
@@ -321,9 +330,7 @@ export async function parseBatchData(textareaValue, favorites, options = {}) {
                     updateAsyncProgress("todoItems", "end", parseGeneration, silent);
                     console.log("todoItems", projectId, todoList.id, todoItems);
                     const lastPart = arpyParts[4] ? `${arpyParts[3]} / ${arpyParts[4]}` : arpyParts[3];
-                    const todoItem = todoItems.find(
-                      ({ content }) => content === lastPart
-                    );
+                    const todoItem = todoItems.find(({ content }) => sameArpyName(content, lastPart));
                     if (todoItem) {
                       currentLabel = arpyField.value;
                       externallyFetchedProjectData = {
@@ -357,6 +364,10 @@ export async function parseBatchData(textareaValue, favorites, options = {}) {
       }
 
       const description = lineParts.join(' ').replace(/^- /,''); // ha az issue szám után kötőjel volt " - ", akkor ez kiszedi
+      const descriptionLength = [...description].length;
+      if (descriptionLength > DESCRIPTION_MAX_LENGTH) {
+        addError(lineNumber, `Túl hosszú leírás: ${descriptionLength} karakter, az Arpy legfeljebb ${DESCRIPTION_MAX_LENGTH} karaktert fogad el (hosszabbra 500-as hibát ad)`);
+      }
       const outputDataObject = Object.assign({},
         genericFormData,
         {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ArpyEnhance
 // @namespace    hu.emoryy
-// @version      0.18.0
+// @version      0.18.1
 // @author       Emoryy
 // @description  enhances Arpy
 // @license      ISC
@@ -47,6 +47,7 @@
   const REVIEWED_MARKER = "✓";
   const REVIEWED_MARKER_RE = /^(✓|✔|ok)$/i;
   const DATE_LINE_RE = /^\s*(\d{4}-\d{2}-\d{2}|\d{2}-\d{2})(?:\s+(✓|✔|ok))?\s*$/i;
+  const DESCRIPTION_MAX_LENGTH = 255;
   function getStorageItem(key) {
     return unsafeWindow.localStorage.getItem(key);
   }
@@ -2058,8 +2059,8 @@ ciggar
     createFavoritesContainer();
     wrapMonthAndTimeLog();
   }
-  const changelogMarkdown = '# Changelog\n\nAz ArpyEnhance fontosabb változásai ebben a fájlban kerülnek dokumentálásra.\n\n## [0.18.0] - 2026-10-15\n\n### Új funkciók\n- **Átnézett napok jelölése**: A dátumcímke után írt ✓ (vagy gépelve `ok`, pl. `07-01 ✓`) átnézettnek jelöli a napot. Az átnézett nap bejegyzései a szerkesztőben kiszürkülnek és a margón zöld sáv jelzi őket, a dátum sor teljes fényerővel marad, az előnézetben a dátum mellett ✓ jelenik meg. Minden dátumcímke fölött kattintható felirat (CodeLens) kapcsolja ki-be a jelölést. A beküldött adatokat nem befolyásolja. A funkciót a beállításokban kell bekapcsolni ("Átnézett napok jelölése", alapból ki van kapcsolva); kikapcsolt állapotban a ✓ jelölés a szövegben maradhat, a feldolgozó elfogadja, csak nem jelenik meg.\n- **Kedvencek export / import**: A kategóriák panel fejlécében "Export" és "Import" gomb. Az export a kedvenceket JSON fájlba menti, az import JSON fájlból tölti be őket (kedvenc exportot, Arpy pool exportot vagy sima tömböt is elfogad). Az import összefésül: a projekt / todo lista / todo elem azonosítók alapján egyező kedvencnél csak az üres címkét tölti ki, létező címkét nem ír felül, és azt a kedvencet, amelynek címkéje már egy másik kategóriához tartozik, kihagyja (a feldolgozó a címkét az első találat alapján oldja fel). Az eredmény a státusz sávban jelenik meg.\n- **Újdonságok**: A navigációs sávban "Újdonságok" gomb nyitja meg a változásnaplót. Frissítés után a bal alsó sarokban egy kis értesítés jelenik meg ("Mi változott?" gomb és bezárás), a gombon pedig egy sárga pötty jelzi, hogy van még meg nem nézett változás. A naplóban az utolsó megtekintés óta megjelent verziók kiemelve, elöl szerepelnek. Az értesítés a napló megnyitásáig vagy bezárásáig látszik, új telepítéskor nem jelenik meg.\n- **Kategória kiválasztása keresővel**: A projekt / todo lista / todo elem lenyílók előtti 🔍 gomb ugyanazt a fuzzy keresőt nyitja meg, mint a kedvencek panel választója, de itt egy todo elemre kattintva (vagy Enterrel) a kereső beállítja a három lenyílót. Így címkék és kedvencek nélkül is gyorsan kiválasztható, hová menjenek a címke nélküli sorok. Megnyitáskor a lenyílókban éppen kiválasztott projekt és todo lista van kijelölve.\n\n### Változtatások\n- **Hibák listája az előnézetben**: Az előnézet a hibák száma mellett felsorolja a hibákat is (sorszám és üzenet, legfeljebb 10, sor szerint rendezve). Egy hibára kattintva a szerkesztő arra a sorra ugrik. Eddig a konkrét hiba csak a szerkesztőben, az aláhúzott szövegre víve az egeret látszott. A kategória nélküli sor hibaüzenete is megmondja, mit lehet tenni (címke a sor elé, vagy kiválasztás a lenyílókban).\n- **Áttekinthetőbb kereső**: A keresőben az oszlopok fejlécén szám jelzi, hányadik szó szűri az adott oszlopot, a billentyűk (↑↓, Enter, Esc) és a kereső módja egy külön alsó sávba kerültek.\n\n### Hibajavítások\n- **Buborékok egérrel elérhetők**: A 0.17.0 óta a hover buborékok (pl. a Redmine ticket információ és link) eltűntek, amint az egeret rájuk vitte az ember, így a bennük lévő link sem volt kattintható. Ok: a buborékokat a `body` alatti külön elembe helyeztük, és a Monaco 0.49 a szerkesztőn kívüli buborékot nem tartja nyitva, amikor az egér rámegy. A buborékok mostantól a szerkesztőn belül maradnak, `position: fixed`-del és megemelt z-indexszel, így továbbra sem vágja le őket a szerkesztő kerete és nem takarja ki őket a fejléc.\n- **Címke nélküli kedvencre illeszkedő Redmine mező**: Ha egy ticket "Arpy jelentés" mezője egy címke nélküli kedvencre illeszkedett, a bejegyzés megkapta a projekt / todo adatokat, de üres címkével, ezért az előnézet "Hiányzó kategória címke" hibát jelzett és a küldés tiltva maradt. Ilyenkor mostantól a mező értéke lesz a címke, ugyanúgy, mint amikor a találat a lenyílókból jön.\n- **Címke nélküli sorok a lenyílók értékével**: A 0.17.0 óta az első kategória címke előtti (címke nélküli) sorokat a validáció "Hiányzó kategória címke" hibával jelölte és letiltotta a küldést, pedig ezek a sorok a dokumentáció szerint a lenyílókban kiválasztott projektet / todo listát / todo elemet kapják. Ezek a sorok mostantól nem hibásak, az előnézetben a kiválasztott todo elem neve jelenik meg dőlt betűvel, a teljes útvonal a buborékban. Az előnézet a lenyílók módosításakor is frissül.\n\n## [0.17.0] - 2026-09-01\n\n### Hibajavítások\n- **Al-todo nélküli kedvencek**: Ha egy kedvenc csak projektre vagy kategóriára (todo listára) mutatott, al-todo elem nélkül, akkor a rá hivatkozó bejegyzés feldolgozása kivétellel elszállt. Mivel a sorok párhuzamosan dolgozódnak fel, ez az egész feldolgozást megszakította: az előnézet a betöltésjelzőn ragadt és onnantól semmire nem frissült.\n- **Előnézet hibakezelés**: Ha a feldolgozás váratlan hibába ütközik, az előnézet mostantól kiírja a hibát és letiltja a küldés gombot, ahelyett hogy némán a legutolsó állapoton maradna. Korábban az ilyen hiba kezeletlen promise rejection volt, így csak a konzolban látszott.\n- **Előnézet görgetési pozíció**: Az előnézet újrarajzolásakor a görgetés a lista tetejére ugrott vissza. A panel mostantól a tényleges felhasználói görgetést jegyzi meg, és a program által okozott görgetéseket figyelmen kívül hagyja.\n- **Fejléc alatti üres sáv**: A fejléc alatt fenntartott hely fix töréspontból (1282px) jött, a navigációs sáv viszont csak jóval keskenyebb ablaknál tördelődik két sorba, így 1160-1282px között 40px üres sáv keletkezett és az oldal alja levágódott. A tördelés helye a fejléc tartalmának szélességétől függ (a bejelentkezett felhasználó nevének hosszától is: mérve ~1159px rövid, ~1280px hosszú névnél), ezért töréspont helyett a fenntartott hely mostantól a navigációs sáv tényleges magasságát követi. Ez egyben a keskeny ablaknál (915px alatt) jelentkező ellentétes hibát is megszünteti, ahol a fejléc rálógott a tartalomra.\n- **Kedvencek "+" gomb**: Az advanced kiválasztóban, ha több todo elem ki volt jelölve, akkor bármelyik sor "+" gombja a teljes kijelölést adta hozzá, akkor is ha a kattintott sor nem volt része a kijelölésnek. Mostantól csak akkor ad hozzá többet, ha a kattintott sor is ki van jelölve, egyébként csak azt az egy sort (ez egyezik a "−" gomb viselkedésével).\n\n### Új funkciók\n- **Címke nélküli bejegyzések megjelenítése**: Ha egy bejegyzéshez nem tartozik kategória címke (se explicit, se Redmine "Arpy jelentés" mezőből származó), az korábban egyszerűen kimaradt az előnézetből, ráadásul bármilyen hiba esetén az előnézet csak a hibalistát mutatta, táblázatot nem. Mostantól a hibás sorok is megjelennek az előnézetben `?` jelöléssel és narancssárga kiemeléssel, a szerkesztőben pedig markert kapnak.\n- **Hover információk a szerkesztőben**: A kategória címke sorra állva megjelenik, hogy melyik kedvencre mutat, a teljes projekt / kategória / todo elem útvonallal (lezárt kedvencnél jelöléssel együtt). Ticket számra állva (`#1234`) a Redmine link mellett a ticket címe, projektje és "Arpy jelentés" mezője is látszik a gyorsítótárból, YouTrack azonosítónál (`ABC-12`) pedig a hivatkozás.\n- **Buborékok a szerkesztő területén kívül**: A hover és az automatikus kiegészítés buborékjai mostantól a `body` alá kerülnek, így nem vágja le őket a szerkesztő kerete, amikor a felső sorok fölé nyílnának, és a rögzített fejléc sem takarja ki őket.\n- **Hover alsó sávja nem csúszik ki**: A Monaco a buborék méretét az első megjelenítéskor rögzíti. Mivel a Redmine hover először csak egy rövid "betöltés folyamatban" szöveget mutat, a buborék keskeny maradt, és amikor a tartalom kicserélődött, a lint marker alsó sávja ("View Problem", "No quick fixes available") beszorult: mindkét felirat két sorba tördelődött és a buborék alja levágta. Az alsó sáv mostantól egy sorban marad és a buborék elég széles hozzá.\n- **Scoped címkék szintaxis kiemelése**: A csak a következő bejegyzésre érvényes címkék (`/címke` vagy `címke/`) saját színt kaptak, így ránézésre megkülönböztethetők a normál, továbbélő címkéktől. A feldolgozó eddig is támogatta ezt a formát, csak a kiemelés hiányzott.\n- **Minimap csúszka**: A szerkesztő minimapján a csúszka mindig látszik, nem csak ráhúzáskor.\n\n## [0.16.3] - 2026-04-07\n\n### Új funkciók\n- **Batch küldés hibakezelés**: Sikertelen POST kérések automatikus újrapróbálása növekvő várakozási idővel (5 próbálkozás, 2s-32s)\n- **Visszaszámláló**: Élő visszaszámláló a státusz sávban az újrapróbálás előtti várakozás során\n- **Folytatás gomb**: Megállítás vagy maximális próbálkozások után folytatási lehetőség az oldal újratöltése nélkül\n- **Editor linting**: A parser hibák Monaco editor markerként jelennek meg (piros/sárga aláhúzás a hibás sorokon)\n- **Küldés gomb letiltása**: A küldés gomb inaktív, amíg parser hibák vannak a szövegben\n- **Nap neve beállítás**: Opcionális magyar napnév megjelenítés az óra-összesítőben\n\n### Hibajavítások\n- **Státusz sáv**: A státusz üzenetek most a helyes `#status` elemet használják\n- **Sötét mód**: Folyamatjelző sáv háttér, `.btn-warning` stílus, státusz szöveg színek, ikon színezés javítva\n- **Parser**: Ismeretlen címke detekció, `shouldPopProjectData` sorrend javítás, üres bemenet kezelés\n- **Gombok**: Unicode ikonok helyett Bootstrap 2 Glyphicon-ok használata\n\n## [0.16.0] - 2025-01-26\n\n### Új funkciók\n- **Monaco Editor**: Monaco szerkesztő integráció szintaxis kiemeléssel és automatikus kiegészítéssel\n- **Sötét mód**: Teljes sötét téma támogatás, kapcsolóval a navigációs sávban\n- **Beállítások modal**: Konfigurálható beállítások (cél munkaórák, maximum megjelenített órák, Redmine API kulcs)\n- **Advanced kategória kiválasztó/kereső**: Új UI a kategóriák kiválasztásához három oszlopos hierarchikus nézettel és fuzzy kereséssel\n- **Redmine gyorsítótár TTL-lel**: A Redmine ticket adatokat localStorage-ba cache-eljük 24 órás lejárattal\n- **Manuális újratöltés gomb**: Redmine ticketek egyenkénti újratöltési lehetősége az előnézeti panelen\n- **Átméretezhető panelek**: Húzással átméretezhető felső/alsó panelek, maximalizálás gombbal a kedvenceknél\n- **Panel csere**: A Kedvencek és szerkesztő panel pozíciójának cseréje\n- **Gyors szűrő**: Kedvencek lista gyorsszűrése\n- **Kedvencek validáció**: Lezárt/érvénytelen kategória kedvencek detektálása, kiemelése, törlése\n- **Aszinkron betöltés folyamatjelző**: Vizuális folyamatjelző sáv Redmine ticketek és projekt adatok betöltésekor\n\n### Változtatások\n- **Teljes kód modularizáció**: Egyetlen fájlból moduláris struktúrára refaktorálva Vite build rendszerrel\n\n## [0.15] - Régi verzió\n\nElső dokumentált verzió batch bevitellel, Redmine integrációval és kedvencek rendszerrel.\n';
-  const version = "0.18.0";
+  const changelogMarkdown = '# Changelog\n\nAz ArpyEnhance fontosabb változásai ebben a fájlban kerülnek dokumentálásra.\n\n## [0.18.1] - 2026-12-18\n\n### Hibajavítások\n- **Túl hosszú leírás**: Az Arpy a 255 karakternél hosszabb leírású bejegyzést kezeletlen 500-as hibával utasítja el. A feldolgozó mostantól hibát jelez az ilyen soron, így a küldés gomb le sem engedi beküldeni.\n- **Folytatás a javított szövegből**: Hiba vagy megszakítás után a Folytatás eddig a küldés indításakor feldolgozott állapotot küldte tovább, így a szerkesztőben javított sor hatástalan maradt. Mostantól a szerkesztő aktuális tartalmát dolgozza fel újra, és a már elküldött bejegyzések utáni résztől folytatja. Ha egy már elküldött bejegyzés megváltozott vagy eltűnt a szövegből, a folytatás nem indul el, és megmondja, melyik bejegyzésről van szó, így nem lehet véletlenül duplán beküldeni vagy kihagyni egy bejegyzést.\n- **Szóközzel végződő todo nevek**: Néhány Arpy todo elem neve szóközzel végződik (pl. "Hammy refaktor 2026 "), a Redmine "Arpy jelentés" mezőben viszont nincs ilyen szóköz, ezért a ticket kategóriája nem oldódott fel. A projekt, a todo lista és a todo elem nevét a feldolgozó mostantól a szélső és ismételt szóközök nélkül hasonlítja össze.\n- **Újrapróbálás csak átmeneti hibánál**: A küldés csak hálózati hibánál és 502/503/504 válasznál próbálkozik újra. Más hibánál (pl. 500) azonnal megáll, és a státusz sávban kiírja a hibás bejegyzést, ahelyett hogy fél percig ugyanazzal a hibával próbálkozna.\n\n## [0.18.0] - 2026-10-15\n\n### Új funkciók\n- **Átnézett napok jelölése**: A dátumcímke után írt ✓ (vagy gépelve `ok`, pl. `07-01 ✓`) átnézettnek jelöli a napot. Az átnézett nap bejegyzései a szerkesztőben kiszürkülnek és a margón zöld sáv jelzi őket, a dátum sor teljes fényerővel marad, az előnézetben a dátum mellett ✓ jelenik meg. Minden dátumcímke fölött kattintható felirat (CodeLens) kapcsolja ki-be a jelölést. A beküldött adatokat nem befolyásolja. A funkciót a beállításokban kell bekapcsolni ("Átnézett napok jelölése", alapból ki van kapcsolva); kikapcsolt állapotban a ✓ jelölés a szövegben maradhat, a feldolgozó elfogadja, csak nem jelenik meg.\n- **Kedvencek export / import**: A kategóriák panel fejlécében "Export" és "Import" gomb. Az export a kedvenceket JSON fájlba menti, az import JSON fájlból tölti be őket (kedvenc exportot, Arpy pool exportot vagy sima tömböt is elfogad). Az import összefésül: a projekt / todo lista / todo elem azonosítók alapján egyező kedvencnél csak az üres címkét tölti ki, létező címkét nem ír felül, és azt a kedvencet, amelynek címkéje már egy másik kategóriához tartozik, kihagyja (a feldolgozó a címkét az első találat alapján oldja fel). Az eredmény a státusz sávban jelenik meg.\n- **Újdonságok**: A navigációs sávban "Újdonságok" gomb nyitja meg a változásnaplót. Frissítés után a bal alsó sarokban egy kis értesítés jelenik meg ("Mi változott?" gomb és bezárás), a gombon pedig egy sárga pötty jelzi, hogy van még meg nem nézett változás. A naplóban az utolsó megtekintés óta megjelent verziók kiemelve, elöl szerepelnek. Az értesítés a napló megnyitásáig vagy bezárásáig látszik, új telepítéskor nem jelenik meg.\n- **Kategória kiválasztása keresővel**: A projekt / todo lista / todo elem lenyílók előtti 🔍 gomb ugyanazt a fuzzy keresőt nyitja meg, mint a kedvencek panel választója, de itt egy todo elemre kattintva (vagy Enterrel) a kereső beállítja a három lenyílót. Így címkék és kedvencek nélkül is gyorsan kiválasztható, hová menjenek a címke nélküli sorok. Megnyitáskor a lenyílókban éppen kiválasztott projekt és todo lista van kijelölve.\n\n### Változtatások\n- **Hibák listája az előnézetben**: Az előnézet a hibák száma mellett felsorolja a hibákat is (sorszám és üzenet, legfeljebb 10, sor szerint rendezve). Egy hibára kattintva a szerkesztő arra a sorra ugrik. Eddig a konkrét hiba csak a szerkesztőben, az aláhúzott szövegre víve az egeret látszott. A kategória nélküli sor hibaüzenete is megmondja, mit lehet tenni (címke a sor elé, vagy kiválasztás a lenyílókban).\n- **Áttekinthetőbb kereső**: A keresőben az oszlopok fejlécén szám jelzi, hányadik szó szűri az adott oszlopot, a billentyűk (↑↓, Enter, Esc) és a kereső módja egy külön alsó sávba kerültek.\n\n### Hibajavítások\n- **Buborékok egérrel elérhetők**: A 0.17.0 óta a hover buborékok (pl. a Redmine ticket információ és link) eltűntek, amint az egeret rájuk vitte az ember, így a bennük lévő link sem volt kattintható. Ok: a buborékokat a `body` alatti külön elembe helyeztük, és a Monaco 0.49 a szerkesztőn kívüli buborékot nem tartja nyitva, amikor az egér rámegy. A buborékok mostantól a szerkesztőn belül maradnak, `position: fixed`-del és megemelt z-indexszel, így továbbra sem vágja le őket a szerkesztő kerete és nem takarja ki őket a fejléc.\n- **Címke nélküli kedvencre illeszkedő Redmine mező**: Ha egy ticket "Arpy jelentés" mezője egy címke nélküli kedvencre illeszkedett, a bejegyzés megkapta a projekt / todo adatokat, de üres címkével, ezért az előnézet "Hiányzó kategória címke" hibát jelzett és a küldés tiltva maradt. Ilyenkor mostantól a mező értéke lesz a címke, ugyanúgy, mint amikor a találat a lenyílókból jön.\n- **Címke nélküli sorok a lenyílók értékével**: A 0.17.0 óta az első kategória címke előtti (címke nélküli) sorokat a validáció "Hiányzó kategória címke" hibával jelölte és letiltotta a küldést, pedig ezek a sorok a dokumentáció szerint a lenyílókban kiválasztott projektet / todo listát / todo elemet kapják. Ezek a sorok mostantól nem hibásak, az előnézetben a kiválasztott todo elem neve jelenik meg dőlt betűvel, a teljes útvonal a buborékban. Az előnézet a lenyílók módosításakor is frissül.\n\n## [0.17.0] - 2026-09-01\n\n### Hibajavítások\n- **Al-todo nélküli kedvencek**: Ha egy kedvenc csak projektre vagy kategóriára (todo listára) mutatott, al-todo elem nélkül, akkor a rá hivatkozó bejegyzés feldolgozása kivétellel elszállt. Mivel a sorok párhuzamosan dolgozódnak fel, ez az egész feldolgozást megszakította: az előnézet a betöltésjelzőn ragadt és onnantól semmire nem frissült.\n- **Előnézet hibakezelés**: Ha a feldolgozás váratlan hibába ütközik, az előnézet mostantól kiírja a hibát és letiltja a küldés gombot, ahelyett hogy némán a legutolsó állapoton maradna. Korábban az ilyen hiba kezeletlen promise rejection volt, így csak a konzolban látszott.\n- **Előnézet görgetési pozíció**: Az előnézet újrarajzolásakor a görgetés a lista tetejére ugrott vissza. A panel mostantól a tényleges felhasználói görgetést jegyzi meg, és a program által okozott görgetéseket figyelmen kívül hagyja.\n- **Fejléc alatti üres sáv**: A fejléc alatt fenntartott hely fix töréspontból (1282px) jött, a navigációs sáv viszont csak jóval keskenyebb ablaknál tördelődik két sorba, így 1160-1282px között 40px üres sáv keletkezett és az oldal alja levágódott. A tördelés helye a fejléc tartalmának szélességétől függ (a bejelentkezett felhasználó nevének hosszától is: mérve ~1159px rövid, ~1280px hosszú névnél), ezért töréspont helyett a fenntartott hely mostantól a navigációs sáv tényleges magasságát követi. Ez egyben a keskeny ablaknál (915px alatt) jelentkező ellentétes hibát is megszünteti, ahol a fejléc rálógott a tartalomra.\n- **Kedvencek "+" gomb**: Az advanced kiválasztóban, ha több todo elem ki volt jelölve, akkor bármelyik sor "+" gombja a teljes kijelölést adta hozzá, akkor is ha a kattintott sor nem volt része a kijelölésnek. Mostantól csak akkor ad hozzá többet, ha a kattintott sor is ki van jelölve, egyébként csak azt az egy sort (ez egyezik a "−" gomb viselkedésével).\n\n### Új funkciók\n- **Címke nélküli bejegyzések megjelenítése**: Ha egy bejegyzéshez nem tartozik kategória címke (se explicit, se Redmine "Arpy jelentés" mezőből származó), az korábban egyszerűen kimaradt az előnézetből, ráadásul bármilyen hiba esetén az előnézet csak a hibalistát mutatta, táblázatot nem. Mostantól a hibás sorok is megjelennek az előnézetben `?` jelöléssel és narancssárga kiemeléssel, a szerkesztőben pedig markert kapnak.\n- **Hover információk a szerkesztőben**: A kategória címke sorra állva megjelenik, hogy melyik kedvencre mutat, a teljes projekt / kategória / todo elem útvonallal (lezárt kedvencnél jelöléssel együtt). Ticket számra állva (`#1234`) a Redmine link mellett a ticket címe, projektje és "Arpy jelentés" mezője is látszik a gyorsítótárból, YouTrack azonosítónál (`ABC-12`) pedig a hivatkozás.\n- **Buborékok a szerkesztő területén kívül**: A hover és az automatikus kiegészítés buborékjai mostantól a `body` alá kerülnek, így nem vágja le őket a szerkesztő kerete, amikor a felső sorok fölé nyílnának, és a rögzített fejléc sem takarja ki őket.\n- **Hover alsó sávja nem csúszik ki**: A Monaco a buborék méretét az első megjelenítéskor rögzíti. Mivel a Redmine hover először csak egy rövid "betöltés folyamatban" szöveget mutat, a buborék keskeny maradt, és amikor a tartalom kicserélődött, a lint marker alsó sávja ("View Problem", "No quick fixes available") beszorult: mindkét felirat két sorba tördelődött és a buborék alja levágta. Az alsó sáv mostantól egy sorban marad és a buborék elég széles hozzá.\n- **Scoped címkék szintaxis kiemelése**: A csak a következő bejegyzésre érvényes címkék (`/címke` vagy `címke/`) saját színt kaptak, így ránézésre megkülönböztethetők a normál, továbbélő címkéktől. A feldolgozó eddig is támogatta ezt a formát, csak a kiemelés hiányzott.\n- **Minimap csúszka**: A szerkesztő minimapján a csúszka mindig látszik, nem csak ráhúzáskor.\n\n## [0.16.3] - 2026-04-07\n\n### Új funkciók\n- **Batch küldés hibakezelés**: Sikertelen POST kérések automatikus újrapróbálása növekvő várakozási idővel (5 próbálkozás, 2s-32s)\n- **Visszaszámláló**: Élő visszaszámláló a státusz sávban az újrapróbálás előtti várakozás során\n- **Folytatás gomb**: Megállítás vagy maximális próbálkozások után folytatási lehetőség az oldal újratöltése nélkül\n- **Editor linting**: A parser hibák Monaco editor markerként jelennek meg (piros/sárga aláhúzás a hibás sorokon)\n- **Küldés gomb letiltása**: A küldés gomb inaktív, amíg parser hibák vannak a szövegben\n- **Nap neve beállítás**: Opcionális magyar napnév megjelenítés az óra-összesítőben\n\n### Hibajavítások\n- **Státusz sáv**: A státusz üzenetek most a helyes `#status` elemet használják\n- **Sötét mód**: Folyamatjelző sáv háttér, `.btn-warning` stílus, státusz szöveg színek, ikon színezés javítva\n- **Parser**: Ismeretlen címke detekció, `shouldPopProjectData` sorrend javítás, üres bemenet kezelés\n- **Gombok**: Unicode ikonok helyett Bootstrap 2 Glyphicon-ok használata\n\n## [0.16.0] - 2025-01-26\n\n### Új funkciók\n- **Monaco Editor**: Monaco szerkesztő integráció szintaxis kiemeléssel és automatikus kiegészítéssel\n- **Sötét mód**: Teljes sötét téma támogatás, kapcsolóval a navigációs sávban\n- **Beállítások modal**: Konfigurálható beállítások (cél munkaórák, maximum megjelenített órák, Redmine API kulcs)\n- **Advanced kategória kiválasztó/kereső**: Új UI a kategóriák kiválasztásához három oszlopos hierarchikus nézettel és fuzzy kereséssel\n- **Redmine gyorsítótár TTL-lel**: A Redmine ticket adatokat localStorage-ba cache-eljük 24 órás lejárattal\n- **Manuális újratöltés gomb**: Redmine ticketek egyenkénti újratöltési lehetősége az előnézeti panelen\n- **Átméretezhető panelek**: Húzással átméretezhető felső/alsó panelek, maximalizálás gombbal a kedvenceknél\n- **Panel csere**: A Kedvencek és szerkesztő panel pozíciójának cseréje\n- **Gyors szűrő**: Kedvencek lista gyorsszűrése\n- **Kedvencek validáció**: Lezárt/érvénytelen kategória kedvencek detektálása, kiemelése, törlése\n- **Aszinkron betöltés folyamatjelző**: Vizuális folyamatjelző sáv Redmine ticketek és projekt adatok betöltésekor\n\n### Változtatások\n- **Teljes kód modularizáció**: Egyetlen fájlból moduláris struktúrára refaktorálva Vite build rendszerrel\n\n## [0.15] - Régi verzió\n\nElső dokumentált verzió batch bevitellel, Redmine integrációval és kedvencek rendszerrel.\n';
+  const version = "0.18.1";
   let lastSeenVersionAtLoad = null;
   function compareVersions(a, b) {
     const pa = a.split(".").map(Number);
@@ -2072,11 +2073,11 @@ ciggar
     }
     return 0;
   }
-  function escapeHtml(text) {
+  function escapeHtml$1(text) {
     return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
   function renderInline(text) {
-    return escapeHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    return escapeHtml$1(text).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   }
   function renderMarkdownBlock(markdown) {
     const html = [];
@@ -2146,8 +2147,8 @@ ciggar
     const renderRelease = (release, highlighted) => `
     <section class="changelog-release${highlighted ? " is-new" : ""}">
       <header class="changelog-release-header">
-        <span class="changelog-version">${escapeHtml(release.version)}</span>
-        ${release.date ? `<span class="changelog-date">${escapeHtml(release.date)}</span>` : ""}
+        <span class="changelog-version">${escapeHtml$1(release.version)}</span>
+        ${release.date ? `<span class="changelog-date">${escapeHtml$1(release.date)}</span>` : ""}
         ${highlighted ? '<span class="changelog-new-badge">új</span>' : ""}
       </header>
       ${renderMarkdownBlock(release.body)}
@@ -2164,7 +2165,7 @@ ciggar
     <div class="modal" id="changelogModal" tabindex="-1" role="dialog" aria-labelledby="changelogModalLabel" aria-hidden="true" style="display: none;">
       <div class="modal-header">
         <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
-        <h3 id="changelogModalLabel">Újdonságok <small>telepített verzió: ${escapeHtml(version)}</small></h3>
+        <h3 id="changelogModalLabel">Újdonságok <small>telepített verzió: ${escapeHtml$1(version)}</small></h3>
       </div>
       <div class="modal-body">
         ${renderReleases(releases)}
@@ -2180,7 +2181,7 @@ ciggar
     <img src="${logoUrl}" alt="" class="changelog-notice-logo">
     <div class="changelog-notice-text">
       <div class="changelog-notice-title">ArpyEnhance frissült</div>
-      <div class="changelog-notice-version">${escapeHtml(lastSeenVersionAtLoad === "0" ? "" : `${lastSeenVersionAtLoad} → `)}${escapeHtml(version)}</div>
+      <div class="changelog-notice-version">${escapeHtml$1(lastSeenVersionAtLoad === "0" ? "" : `${lastSeenVersionAtLoad} → `)}${escapeHtml$1(version)}</div>
       <button type="button" class="btn btn-small btn-primary changelog-notice-open">Mi változott?</button>
     </div>
     <button type="button" class="close changelog-notice-close" title="Bezárás" aria-label="Bezárás">×</button>
@@ -2851,6 +2852,10 @@ ${path}`;
   function getSelectedDropdownPath() {
     return ["project_id", "todo_list_id", "todo_item_id"].map((name) => document.querySelector(`form[action="/timelog"] select[name="${name}"]`)?.selectedOptions[0]?.textContent.trim()).filter(Boolean);
   }
+  function sameArpyName(a, b) {
+    const normalize = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+    return normalize(a) === normalize(b);
+  }
   function findTodoDataByFullLabelString(_fullLabelString, favorites2) {
     function removeDays(str) {
       return str.replace(/\W?\(\d+(,\d+)? nap\)\W?/, "").replace(/\W?\(\d+(\.\d+)?d\)\W?/, "").replace(/  +/g, " ");
@@ -3013,13 +3018,12 @@ message,
                 } else {
                   const arpyParts = arpyFieldValue.trim().split(" / ");
                   console.log("arpyParts", arpyParts);
-                  let projectOption = Array.from(document.querySelectorAll(`#project_id optgroup[label="${arpyParts[0]}"] option`)).find(
-                    (option) => option.innerText === arpyParts[1]
+                  const projectOptions = Array.from(document.querySelectorAll(`#project_id optgroup option`));
+                  let projectOption = projectOptions.find(
+                    (option) => sameArpyName(option.parentElement.label, arpyParts[0]) && sameArpyName(option.innerText, arpyParts[1])
                   );
                   if (!projectOption) {
-                    projectOption = Array.from(document.querySelectorAll(`#project_id optgroup option`)).find(
-                      (option) => option.innerText === arpyParts[0]
-                    );
+                    projectOption = projectOptions.find((option) => sameArpyName(option.innerText, arpyParts[0]));
                   }
                   if (projectOption) {
                     const projectId = projectOption.value;
@@ -3029,7 +3033,7 @@ message,
                       `projectId-${projectId}`
                     );
                     updateAsyncProgress("todoList", "end", parseGeneration, silent);
-                    const todoList = todoListResponse.find(({ name }) => name === arpyParts[2]);
+                    const todoList = todoListResponse.find(({ name }) => sameArpyName(name, arpyParts[2]));
                     console.log("todoList", projectId, todoList);
                     if (todoList) {
                       updateAsyncProgress("todoItems", "start", parseGeneration, silent);
@@ -3040,9 +3044,7 @@ message,
                       updateAsyncProgress("todoItems", "end", parseGeneration, silent);
                       console.log("todoItems", projectId, todoList.id, todoItems);
                       const lastPart = arpyParts[4] ? `${arpyParts[3]} / ${arpyParts[4]}` : arpyParts[3];
-                      const todoItem = todoItems.find(
-                        ({ content }) => content === lastPart
-                      );
+                      const todoItem = todoItems.find(({ content }) => sameArpyName(content, lastPart));
                       if (todoItem) {
                         currentLabel = arpyField.value;
                         externallyFetchedProjectData = {
@@ -3074,6 +3076,10 @@ message,
         addError(lineNumber, `Nincs kategória: írj a sor elé egy kategória címkét, vagy válassz projektet, todo listát és todo elemet a lenyílókban (🔍)`);
       }
       const description = lineParts.join(" ").replace(/^- /, "");
+      const descriptionLength = [...description].length;
+      if (descriptionLength > DESCRIPTION_MAX_LENGTH) {
+        addError(lineNumber, `Túl hosszú leírás: ${descriptionLength} karakter, az Arpy legfeljebb ${DESCRIPTION_MAX_LENGTH} karaktert fogad el (hosszabbra 500-as hibát ad)`);
+      }
       const outputDataObject = Object.assign(
         {},
         genericFormData,
@@ -3634,7 +3640,49 @@ message,
   let isCancelled = false;
   const MAX_RETRIES = 5;
   const RETRY_BASE_DELAY_MS = 2e3;
+  const RETRYABLE_STATUSES = new Set([0, 502, 503, 504]);
+  const SUBMITTED_FIELDS = [
+    "project_id",
+    "todo_list_id",
+    "todo_item_id",
+    "time_entry[date]",
+    "time_entry[hours]",
+    "time_entry[description]",
+    "time_entry[issue_number]"
+  ];
   let pendingBatchState = null;
+  function entrySignature(entry) {
+    return JSON.stringify(SUBMITTED_FIELDS.map((field) => entry[field] ?? null));
+  }
+  function describeEntry(entry) {
+    const description = entry["time_entry[description]"] || "";
+    const shortDescription = description.length > 50 ? `${description.slice(0, 50)}…` : description;
+    return `${entry["time_entry[date]"]} ${entry["time_entry[hours]"]}h ${shortDescription}`;
+  }
+  function getEditorValue() {
+    return monacoEditorInstance ? monacoEditorInstance.getValue() : document.getElementById("batch-textarea").value;
+  }
+  async function prepareResume(sent) {
+    const parsed = await parseBatchData(getEditorValue(), favorites, { nometa: true, silent: true });
+    if (parsed.errors?.length) {
+      return { error: `A szövegben ${parsed.errors.length} hiba van, javítsd ki a folytatás előtt.` };
+    }
+    const entries = parsed.data || [];
+    const changedIndex = sent.findIndex((entry, i) => !entries[i] || entrySignature(entries[i]) !== entrySignature(entry));
+    if (changedIndex !== -1) {
+      return {
+        error: `Nem folytatható: a már elküldött ${changedIndex + 1}. bejegyzés (${escapeHtml(describeEntry(sent[changedIndex]))}) megváltozott vagy hiányzik a szövegből. Állítsd vissza, vagy töröld a már elküldött sorokat és küldd újra az elejéről.`
+      };
+    }
+    const missingCategory = entries.slice(sent.length).find((entry) => !entry.project_id);
+    if (missingCategory) {
+      return { error: `Kategória hiányzik: ${escapeHtml(describeEntry(missingCategory))}` };
+    }
+    return { entries };
+  }
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  }
   function clearCountdown() {
     if (countdownTimer) {
       clearInterval(countdownTimer);
@@ -3662,12 +3710,19 @@ message,
     $stopButton.on("click", function() {
       isCancelled = true;
     });
-    $resumeButton.on("click", function() {
-      if (!pendingBatchState) return;
+    $resumeButton.on("click", async function() {
+      if (!pendingBatchState || $resumeButton.prop("disabled")) return;
+      $resumeButton.prop("disabled", true);
+      const { sent } = pendingBatchState;
+      const result = await prepareResume(sent);
+      $resumeButton.prop("disabled", false);
+      if (result.error) {
+        status(`<span class="status-retry"><i class="icon-remove-sign"></i> ${result.error}</span>`, "error", { html: true });
+        return;
+      }
       $resumeButton.hide();
-      const { remaining, completed, total } = pendingBatchState;
       pendingBatchState = null;
-      startBatchSubmission($submitButton, $stopButton, $resumeButton, remaining, completed, total);
+      startBatchSubmission($submitButton, $stopButton, $resumeButton, result.entries.slice(sent.length), sent, result.entries.length);
     });
     $submitButton.button().on("click", async function() {
       const $button = $(this);
@@ -3676,11 +3731,10 @@ message,
       }
       console.log("batch button pressed");
       status("");
-      const editorValue = monacoEditorInstance ? monacoEditorInstance.getValue() : document.getElementById("batch-textarea").value;
-      const parsedBatchData = (await parseBatchData(editorValue, favorites, { nometa: true, silent: true })).data;
+      const parsedBatchData = (await parseBatchData(getEditorValue(), favorites, { nometa: true, silent: true })).data;
       pendingBatchState = null;
       $resumeButton.hide();
-      startBatchSubmission($button, $stopButton, $resumeButton, parsedBatchData, 0, parsedBatchData.length);
+      startBatchSubmission($button, $stopButton, $resumeButton, parsedBatchData, [], parsedBatchData.length);
     });
   }
   function postWithRetry(entryData, onRetryStatus) {
@@ -3688,24 +3742,28 @@ message,
       let attempt = 0;
       const tryPost = function() {
         if (isCancelled) {
-          reject("cancelled");
+          reject({ reason: "cancelled" });
           return;
         }
         attempt++;
         $.post("/timelog", entryData).done(() => resolve()).fail((jqXHR) => {
           if (isCancelled) {
-            reject("cancelled");
+            reject({ reason: "cancelled" });
+            return;
+          }
+          if (!RETRYABLE_STATUSES.has(jqXHR.status)) {
+            reject({ reason: "http_error", httpStatus: jqXHR.status });
             return;
           }
           if (attempt >= MAX_RETRIES) {
-            reject("max_retries");
+            reject({ reason: "max_retries", httpStatus: jqXHR.status });
             return;
           }
           const delay = RETRY_BASE_DELAY_MS * Math.pow(2, attempt - 1);
           if (onRetryStatus) {
             onRetryStatus(attempt, MAX_RETRIES, delay, jqXHR.status);
           }
-          waitWithCancelCheck(delay).then(tryPost).catch(() => reject("cancelled"));
+          waitWithCancelCheck(delay).then(tryPost).catch(() => reject({ reason: "cancelled" }));
         });
       };
       tryPost();
@@ -3730,8 +3788,11 @@ message,
       window.setTimeout(tick, Math.min(checkInterval, delayMs));
     });
   }
-  function startBatchSubmission($button, $stopButton, $resumeButton, remaining, completed, total) {
+  function startBatchSubmission($button, $stopButton, $resumeButton, remaining, sent, total) {
     isCancelled = false;
+    remaining = [...remaining];
+    sent = [...sent];
+    let completed = sent.length;
     $button.prop("disabled", true);
     $button.addClass("loading");
     $button.find(".btn-icon").addClass("spinning");
@@ -3769,26 +3830,25 @@ message,
           $btnText.html(` ${completed} / ${total} <i class="icon-warning-sign icon-white"></i>`);
         });
         clearCountdown();
-        remaining.shift();
+        sent.push(remaining.shift());
         completed++;
         postNext();
-      } catch (reason) {
+      } catch (error) {
+        const { reason, httpStatus } = error || {};
         clearCountdown();
+        pendingBatchState = { sent };
+        resetUI();
+        $resumeButton.show();
         if (reason === "cancelled") {
           status(`Megszakítva: ${completed}/${total} elküldve`);
-          pendingBatchState = { remaining, completed, total };
-          resetUI();
-          $resumeButton.show();
-        } else if (reason === "max_retries") {
-          status(
-            `<span class="status-retry"><i class="icon-remove-sign"></i> Sikertelen küldés <strong>${MAX_RETRIES}</strong> próbálkozás után. <strong>${completed}/${total}</strong> elküldve.</span>`,
-            "error",
-            { html: true }
-          );
-          pendingBatchState = { remaining, completed, total };
-          resetUI();
-          $resumeButton.show();
+          return;
         }
+        const failure = reason === "max_retries" ? `Sikertelen küldés <strong>${MAX_RETRIES}</strong> próbálkozás után (HTTP ${httpStatus})` : `Az Arpy elutasította a bejegyzést (HTTP ${httpStatus})`;
+        status(
+          `<span class="status-retry"><i class="icon-remove-sign"></i> ${failure}: ${escapeHtml(describeEntry(entry))}. <strong>${completed}/${total}</strong> elküldve. A sort a szerkesztőben javíthatod, a Folytatás az aktuális szövegből folytatja.</span>`,
+          "error",
+          { html: true }
+        );
       }
     };
     postNext();

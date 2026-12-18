@@ -15,12 +15,70 @@ let countdownTimer = null;
 // Cancellation flag for stopping submission
 let isCancelled = false;
 
-// Retry configuration
+// Retry configuration. Only transient failures are retried: a network error (status 0)
+// or a gateway error. Anything else (e.g. Arpy's bare 500 for a too long description)
+// fails the same way every time, so the batch stops at once and can be resumed after a fix.
 const MAX_RETRIES = 5;
 const RETRY_BASE_DELAY_MS = 2000;
+const RETRYABLE_STATUSES = new Set([0, 502, 503, 504]);
 
-// State preserved for resume functionality
+// The fields that end up in Arpy; used to check on resume that the already sent
+// entries are still the same in the editor.
+const SUBMITTED_FIELDS = [
+  'project_id',
+  'todo_list_id',
+  'todo_item_id',
+  'time_entry[date]',
+  'time_entry[hours]',
+  'time_entry[description]',
+  'time_entry[issue_number]',
+];
+
+// State preserved for resume functionality: the entries already sent in this batch
 let pendingBatchState = null;
+
+function entrySignature(entry) {
+  return JSON.stringify(SUBMITTED_FIELDS.map((field) => entry[field] ?? null));
+}
+
+function describeEntry(entry) {
+  const description = entry['time_entry[description]'] || '';
+  const shortDescription = description.length > 50 ? `${description.slice(0, 50)}…` : description;
+  return `${entry['time_entry[date]']} ${entry['time_entry[hours]']}h ${shortDescription}`;
+}
+
+function getEditorValue() {
+  return monacoEditorInstance ? monacoEditorInstance.getValue() : document.getElementById('batch-textarea').value;
+}
+
+/**
+ * Re-parse the editor for a resume. The entries sent so far must still be the
+ * first ones, unchanged; the rest (including a fixed failing entry) is sent next.
+ * Returns { entries } or { error }.
+ */
+async function prepareResume(sent) {
+  const parsed = await parseBatchData(getEditorValue(), favorites, { nometa: !DEBUG, silent: true });
+  if (parsed.errors?.length) {
+    return { error: `A szövegben ${parsed.errors.length} hiba van, javítsd ki a folytatás előtt.` };
+  }
+  const entries = parsed.data || [];
+  const changedIndex = sent.findIndex((entry, i) => !entries[i] || entrySignature(entries[i]) !== entrySignature(entry));
+  if (changedIndex !== -1) {
+    return {
+      error: `Nem folytatható: a már elküldött ${changedIndex + 1}. bejegyzés (${escapeHtml(describeEntry(sent[changedIndex]))}) ` +
+        `megváltozott vagy hiányzik a szövegből. Állítsd vissza, vagy töröld a már elküldött sorokat és küldd újra az elejéről.`,
+    };
+  }
+  const missingCategory = entries.slice(sent.length).find((entry) => !entry.project_id);
+  if (missingCategory) {
+    return { error: `Kategória hiányzik: ${escapeHtml(describeEntry(missingCategory))}` };
+  }
+  return { entries };
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
 
 function clearCountdown() {
   if (countdownTimer) {
@@ -59,13 +117,21 @@ export function setupBatchSubmitButton() {
     isCancelled = true;
   });
 
-  // Resume button click handler
-  $resumeButton.on("click", function() {
-    if (!pendingBatchState) return;
+  // Resume button click handler: continues with the current editor content, so a
+  // failing entry can be fixed in the editor before resuming.
+  $resumeButton.on("click", async function() {
+    if (!pendingBatchState || $resumeButton.prop('disabled')) return;
+    $resumeButton.prop('disabled', true);
+    const { sent } = pendingBatchState;
+    const result = await prepareResume(sent);
+    $resumeButton.prop('disabled', false);
+    if (result.error) {
+      status(`<span class="status-retry"><i class="icon-remove-sign"></i> ${result.error}</span>`, 'error', { html: true });
+      return;
+    }
     $resumeButton.hide();
-    const { remaining, completed, total } = pendingBatchState;
     pendingBatchState = null;
-    startBatchSubmission($submitButton, $stopButton, $resumeButton, remaining, completed, total);
+    startBatchSubmission($submitButton, $stopButton, $resumeButton, result.entries.slice(sent.length), sent, result.entries.length);
   });
 
   $submitButton.button().on("click", async function() {
@@ -78,12 +144,11 @@ export function setupBatchSubmitButton() {
 
     console.log("batch button pressed");
     status('');
-    const editorValue = monacoEditorInstance ? monacoEditorInstance.getValue() : document.getElementById('batch-textarea').value;
-    const parsedBatchData = (await parseBatchData(editorValue, favorites, { nometa: !DEBUG, silent: true })).data;
+    const parsedBatchData = (await parseBatchData(getEditorValue(), favorites, { nometa: !DEBUG, silent: true })).data;
 
     pendingBatchState = null;
     $resumeButton.hide();
-    startBatchSubmission($button, $stopButton, $resumeButton, parsedBatchData, 0, parsedBatchData.length);
+    startBatchSubmission($button, $stopButton, $resumeButton, parsedBatchData, [], parsedBatchData.length);
   });
 }
 
@@ -97,7 +162,7 @@ function postWithRetry(entryData, onRetryStatus) {
 
     const tryPost = function() {
       if (isCancelled) {
-        reject('cancelled');
+        reject({ reason: 'cancelled' });
         return;
       }
 
@@ -115,18 +180,22 @@ function postWithRetry(entryData, onRetryStatus) {
         .done(() => resolve())
         .fail((jqXHR) => {
           if (isCancelled) {
-            reject('cancelled');
+            reject({ reason: 'cancelled' });
+            return;
+          }
+          if (!RETRYABLE_STATUSES.has(jqXHR.status)) {
+            reject({ reason: 'http_error', httpStatus: jqXHR.status });
             return;
           }
           if (attempt >= MAX_RETRIES) {
-            reject('max_retries');
+            reject({ reason: 'max_retries', httpStatus: jqXHR.status });
             return;
           }
           const delay = RETRY_BASE_DELAY_MS * Math.pow(2, attempt - 1);
           if (onRetryStatus) {
             onRetryStatus(attempt, MAX_RETRIES, delay, jqXHR.status);
           }
-          waitWithCancelCheck(delay).then(tryPost).catch(() => reject('cancelled'));
+          waitWithCancelCheck(delay).then(tryPost).catch(() => reject({ reason: 'cancelled' }));
         });
     };
 
@@ -160,10 +229,14 @@ function waitWithCancelCheck(delayMs) {
 }
 
 /**
- * Run the batch submission loop
+ * Run the batch submission loop. `sent` holds the entries of this batch already
+ * accepted by Arpy (non-empty when resuming).
  */
-function startBatchSubmission($button, $stopButton, $resumeButton, remaining, completed, total) {
+function startBatchSubmission($button, $stopButton, $resumeButton, remaining, sent, total) {
   isCancelled = false;
+  remaining = [...remaining];
+  sent = [...sent];
+  let completed = sent.length;
 
   // Set loading state
   $button.prop('disabled', true);
@@ -212,27 +285,28 @@ function startBatchSubmission($button, $stopButton, $resumeButton, remaining, co
         $btnText.html(` ${completed} / ${total} <i class="icon-warning-sign icon-white"></i>`);
       });
       clearCountdown();
-      remaining.shift();
+      sent.push(remaining.shift());
       completed++;
       postNext();
-    } catch (reason) {
+    } catch (error) {
+      const { reason, httpStatus } = error || {};
       clearCountdown();
+      pendingBatchState = { sent };
+      resetUI();
+      $resumeButton.show();
       if (reason === 'cancelled') {
         status(`Megszakítva: ${completed}/${total} elküldve`);
-        pendingBatchState = { remaining, completed, total };
-        resetUI();
-        $resumeButton.show();
-      } else if (reason === 'max_retries') {
-        status(
-          `<span class="status-retry"><i class="icon-remove-sign"></i> Sikertelen küldés <strong>${MAX_RETRIES}</strong> próbálkozás után. ` +
-          `<strong>${completed}/${total}</strong> elküldve.</span>`,
-          'error',
-          { html: true }
-        );
-        pendingBatchState = { remaining, completed, total };
-        resetUI();
-        $resumeButton.show();
+        return;
       }
+      const failure = reason === 'max_retries'
+        ? `Sikertelen küldés <strong>${MAX_RETRIES}</strong> próbálkozás után (HTTP ${httpStatus})`
+        : `Az Arpy elutasította a bejegyzést (HTTP ${httpStatus})`;
+      status(
+        `<span class="status-retry"><i class="icon-remove-sign"></i> ${failure}: ${escapeHtml(describeEntry(entry))}. ` +
+        `<strong>${completed}/${total}</strong> elküldve. A sort a szerkesztőben javíthatod, a Folytatás az aktuális szövegből folytatja.</span>`,
+        'error',
+        { html: true }
+      );
     }
   };
 

@@ -2,6 +2,14 @@
 
 Az ArpyEnhance fontosabb változásai ebben a fájlban kerülnek dokumentálásra.
 
+## [0.18.1] - 2026-12-18
+
+### Hibajavítások
+- **Túl hosszú leírás**: Az Arpy a 255 karakternél hosszabb leírású bejegyzést kezeletlen 500-as hibával utasítja el. A feldolgozó mostantól hibát jelez az ilyen soron, így a küldés gomb le sem engedi beküldeni.
+- **Folytatás a javított szövegből**: Hiba vagy megszakítás után a Folytatás eddig a küldés indításakor feldolgozott állapotot küldte tovább, így a szerkesztőben javított sor hatástalan maradt. Mostantól a szerkesztő aktuális tartalmát dolgozza fel újra, és a már elküldött bejegyzések utáni résztől folytatja. Ha egy már elküldött bejegyzés megváltozott vagy eltűnt a szövegből, a folytatás nem indul el, és megmondja, melyik bejegyzésről van szó, így nem lehet véletlenül duplán beküldeni vagy kihagyni egy bejegyzést.
+- **Szóközzel végződő todo nevek**: Néhány Arpy todo elem neve szóközzel végződik (pl. "Hammy refaktor 2026 "), a Redmine "Arpy jelentés" mezőben viszont nincs ilyen szóköz, ezért a ticket kategóriája nem oldódott fel. A projekt, a todo lista és a todo elem nevét a feldolgozó mostantól a szélső és ismételt szóközök nélkül hasonlítja össze.
+- **Újrapróbálás csak átmeneti hibánál**: A küldés csak hálózati hibánál és 502/503/504 válasznál próbálkozik újra. Más hibánál (pl. 500) azonnal megáll, és a státusz sávban kiírja a hibás bejegyzést, ahelyett hogy fél percig ugyanazzal a hibával próbálkozna.
+
 ## [0.18.0] - 2026-10-15
 
 ### Új funkciók
